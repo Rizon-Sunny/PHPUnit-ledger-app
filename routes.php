@@ -79,3 +79,25 @@ $router->post('/withdraw', function () use ($repo) {
     }
     redirect('/account?id=' . urlencode($id));
 });
+
+$router->get('/transfer', function () use ($repo) {
+    render('transfer', ['accounts' => $repo->all(), 'title' => 'Transfer']);
+});
+
+$router->post('/transfer', function () use ($repo, $transfers) {
+    try {
+        $from = $repo->find(input('from'));
+        $to = $repo->find(input('to'));
+        $amount = Money::parse(input('amount'), $from->currency());
+
+        $transfers->transfer($from, $to, $amount);
+        $repo->save($from, $to);
+
+        flash('success', 'Moved ' . $amount->format() . ' from ' . $from->owner() . ' to ' . $to->owner());
+    } catch (InvalidArgumentException | DomainException $e) {
+        flash('error', $e->getMessage());
+        redirect('/transfer');
+    }
+
+    redirect('/accounts');
+});
