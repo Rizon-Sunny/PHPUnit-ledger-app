@@ -49,3 +49,38 @@ foreach (['add', 'subtract', 'greaterThan'] as $method) {
         check("$method mismatch throws", $e->getMessage(), 'Currencies do not match (USD and EUR)');
     }
 }
+
+// ---- Account ----
+use App\Account;
+
+function throws(string $label, callable $fn, string $class): void
+{
+    try {
+        $fn();
+        check($label, 'no error', $class);
+    } catch (Throwable $e) {
+        check($label, $e::class, $class);
+    }
+}
+
+$acc = new Account('acc-1', 'Alice', 'usd');
+check('new account is zero', $acc->balance()->format(), 'USD 0.00');
+check('currency uppercased', $acc->currency(), 'USD');
+$acc->deposit(Money::of(10000, 'USD'));
+check('deposit 100.00', $acc->balance()->format(), 'USD 100.00');
+$acc->withdraw(Money::of(3000, 'USD'));
+check('withdraw 30.00', $acc->balance()->format(), 'USD 70.00');
+throws('withdraw 70.01', fn() => $acc->withdraw(Money::of(7001, 'USD')), App\InsufficientFundsException::class);
+check('balance still 70.00', $acc->balance()->format(), 'USD 70.00');
+$acc->withdraw(Money::of(7000, 'USD'));
+check('withdraw exactly 70.00', $acc->balance()->format(), 'USD 0.00');
+
+throws('deposit 0', fn() => $acc->deposit(Money::of(0, 'USD')), InvalidArgumentException::class);
+throws('deposit -5', fn() => $acc->deposit(Money::of(-5, 'USD')), InvalidArgumentException::class);
+throws('withdraw 0', fn() => $acc->withdraw(Money::of(0, 'USD')), InvalidArgumentException::class);
+throws('deposit EUR into USD', fn() => $acc->deposit(Money::of(100, 'EUR')), App\CurrencyMismatchException::class);
+throws('blank owner', fn() => new Account('x', '   ', 'USD'), InvalidArgumentException::class);
+throws('negative start balance', fn() => new Account('x', 'Bob', 'USD', Money::of(-1, 'USD')), InvalidArgumentException::class);
+throws('start balance wrong currency', fn() => new Account('x', 'Bob', 'USD', Money::of(1, 'EUR')), App\CurrencyMismatchException::class);
+$loaded = new Account('acc-2', 'Bob', 'EUR', Money::of(500, 'EUR'));
+check('load with balance', $loaded->balance()->format(), 'EUR 5.00');
