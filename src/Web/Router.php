@@ -3,9 +3,8 @@ declare(strict_types=1);
 
 namespace App\Web;
 
-final class Router
+class Router
 {
-    /** @var array<string, array<string, callable>> */
     private array $routes = [];
 
     public function get(string $path, callable $handler): void
@@ -20,19 +19,16 @@ final class Router
 
     public function dispatch(string $method, string $path): void
     {
-        // "/accounts/" -> "/accounts", but keep "/" as it is
         if ($path !== '/') {
             $path = rtrim($path, '/');
         }
 
-        $handler = $this->routes[$method][$path] ?? null;
-
-        if ($handler === null) {
+        if (!isset($this->routes[$method][$path])) {
             http_response_code(404);
-            echo '<h1>Page not found</h1>';
+            echo 'Page not found';
             return;
         }
 
-        $handler();
+        $this->routes[$method][$path]();
     }
 }
