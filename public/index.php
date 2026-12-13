@@ -3,10 +3,18 @@ declare(strict_types=1);
 
 require __DIR__ . '/../vendor/autoload.php';
 
+use App\OracleAccountRepository;
+use App\TransferService;
 use App\Web\Router;
 
 session_start();
 
+$pdo = new PDO(getenv('DB_DSN'), getenv('DB_USER'), getenv('DB_PASSWORD'), [
+    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+]);
+
+$repo = new OracleAccountRepository($pdo);
+$transfers = new TransferService();
 $router = new Router();
 
 require __DIR__ . '/../routes.php';

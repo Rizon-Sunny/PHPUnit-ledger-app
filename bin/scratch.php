@@ -108,3 +108,28 @@ foreach ($failing as $label => [$from, $to, $amount, $class]) {
     check('  nothing moved', $alice->balance()->amount + $bob->balance()->amount + $carol->balance()->amount, 10000);
     check('  alice still 60.00', $alice->balance()->format(), 'USD 60.00');
 }
+
+// ---- OracleAccountRepository (uses the real database) ----
+use App\AccountNotFoundException;
+use App\OracleAccountRepository;
+
+$pdo = new PDO(getenv('DB_DSN'), getenv('DB_USER'), getenv('DB_PASSWORD'), [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+$pdo->exec("DELETE FROM accounts WHERE id LIKE 'scratch-%'");
+
+$repo = new OracleAccountRepository($pdo);
+$one = new Account('scratch-1', 'Alice', 'USD', Money::of(10000, 'USD'));
+$two = new Account('scratch-2', 'Bob', 'EUR');
+$repo->save($one, $two);
+
+$again = (new OracleAccountRepository($pdo))->find('scratch-1');   // a NEW repository object
+check('repo: balance survives', $again->balance()->format(), 'USD 100.00');
+check('repo: owner survives', $again->owner(), 'Alice');
+check('repo: currency survives', $repo->find('scratch-2')->currency(), 'EUR');
+
+$one->withdraw(Money::of(2500, 'USD'));
+$repo->save($one);
+check('repo: update works', $repo->find('scratch-1')->balance()->format(), 'USD 75.00');
+check('repo: all() contains both', count(array_filter($repo->all(), fn($a) => str_starts_with($a->id(), 'scratch-'))), 2);
+throws('repo: find unknown id', fn() => $repo->find('nope'), AccountNotFoundException::class);
+
+$pdo->exec("DELETE FROM accounts WHERE id LIKE 'scratch-%'");
