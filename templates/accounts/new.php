@@ -1,6 +1,7 @@
 <h1>New account</h1>
 
 <form method="post" action="/accounts">
+    <?= csrf_field() ?>
     <p>
         <label>Owner name<br>
             <input type="text" name="owner">

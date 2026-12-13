@@ -23,6 +23,12 @@ class Router
             $path = rtrim($path, '/');
         }
 
+        if ($method === 'POST' && !hash_equals(csrf_token(), input('_csrf'))) {
+            http_response_code(400);
+            echo 'Invalid form token. Go back, reload the page and try again.';
+            return;
+        }
+
         if (!isset($this->routes[$method][$path])) {
             http_response_code(404);
             render('404', ['title' => 'Not found']);

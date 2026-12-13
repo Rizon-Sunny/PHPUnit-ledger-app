@@ -5,6 +5,7 @@
 
 <h2>Deposit</h2>
 <form method="post" action="/deposit">
+    <?= csrf_field() ?>
     <input type="hidden" name="id" value="<?= e($account->id()) ?>">
     <input type="text" name="amount" inputmode="decimal" placeholder="0.00">
     <button type="submit">Deposit</button>
@@ -12,6 +13,7 @@
 
 <h2>Withdraw</h2>
 <form method="post" action="/withdraw">
+    <?= csrf_field() ?>
     <input type="hidden" name="id" value="<?= e($account->id()) ?>">
     <input type="text" name="amount" inputmode="decimal" placeholder="0.00">
     <button type="submit">Withdraw</button>

@@ -5,6 +5,7 @@
     <p><a href="/accounts/new">Create an account</a></p>
 <?php else: ?>
     <form method="post" action="/transfer">
+        <?= csrf_field() ?>
         <p>
             <label>From<br>
                 <select name="from">

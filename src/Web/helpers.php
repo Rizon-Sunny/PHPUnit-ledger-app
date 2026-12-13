@@ -38,3 +38,14 @@ function pull_flash(): array
     unset($_SESSION['flash']);
     return $messages;
 }
+
+function csrf_token(): string
+{
+    $_SESSION['csrf'] ??= bin2hex(random_bytes(16));
+    return $_SESSION['csrf'];
+}
+
+function csrf_field(): string
+{
+    return '<input type="hidden" name="_csrf" value="' . e(csrf_token()) . '">';
+}
