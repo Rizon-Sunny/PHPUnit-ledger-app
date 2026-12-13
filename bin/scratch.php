@@ -84,3 +84,27 @@ throws('negative start balance', fn() => new Account('x', 'Bob', 'USD', Money::o
 throws('start balance wrong currency', fn() => new Account('x', 'Bob', 'USD', Money::of(1, 'EUR')), App\CurrencyMismatchException::class);
 $loaded = new Account('acc-2', 'Bob', 'EUR', Money::of(500, 'EUR'));
 check('load with balance', $loaded->balance()->format(), 'EUR 5.00');
+
+// ---- TransferService ----
+use App\TransferService;
+
+$service = new TransferService();
+$alice = new Account('a', 'Alice', 'USD', Money::of(10000, 'USD'));
+$bob = new Account('b', 'Bob', 'USD');
+$service->transfer($alice, $bob, Money::of(4000, 'USD'));
+check('transfer: from', $alice->balance()->format(), 'USD 60.00');
+check('transfer: to', $bob->balance()->format(), 'USD 40.00');
+
+$carol = new Account('c', 'Carol', 'EUR');
+$alice2 = new Account('a', 'Alice again', 'USD', Money::of(6000, 'USD'));   // same id as Alice
+$failing = [
+    'too much money' => [$alice, $bob, Money::of(999999, 'USD'), App\InsufficientFundsException::class],
+    'USD to EUR account' => [$alice, $carol, Money::of(100, 'USD'), App\CurrencyMismatchException::class],
+    'same account (two objects)' => [$alice, $alice2, Money::of(100, 'USD'), InvalidArgumentException::class],
+    'zero amount' => [$alice, $bob, Money::of(0, 'USD'), InvalidArgumentException::class],
+];
+foreach ($failing as $label => [$from, $to, $amount, $class]) {
+    throws("transfer fails: $label", fn() => $service->transfer($from, $to, $amount), $class);
+    check('  nothing moved', $alice->balance()->amount + $bob->balance()->amount + $carol->balance()->amount, 10000);
+    check('  alice still 60.00', $alice->balance()->format(), 'USD 60.00');
+}
