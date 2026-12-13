@@ -49,7 +49,7 @@ $router->get('/account', function () use ($repo) {
         return;
     }
 
-    render('accounts/show', ['account' => $account, 'title' => $account->owner()]);
+    render('accounts/show', ['account' => $account, 'history' => $repo->history($id), 'title' => $account->owner()]);
 });
 
 $router->post('/deposit', function () use ($repo) {

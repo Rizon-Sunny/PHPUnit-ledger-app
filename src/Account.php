@@ -7,6 +7,7 @@ class Account
 {
     private string $currency;
     private Money $balance;
+    private array $newEntries = [];   // history lines not saved yet
 
     public function __construct(
         private string $id,
@@ -52,13 +53,14 @@ class Account
         return $this->balance;
     }
 
-    public function deposit(Money $amount): void
+    public function deposit(Money $amount, string $note = ''): void
     {
         $this->checkAmount($amount);
         $this->balance = $this->balance->add($amount);
+        $this->newEntries[] = new Entry('deposit', $amount, $this->balance, $note);
     }
 
-    public function withdraw(Money $amount): void
+    public function withdraw(Money $amount, string $note = ''): void
     {
         $this->checkAmount($amount);
         if ($amount->greaterThan($this->balance)) {
@@ -67,6 +69,18 @@ class Account
             );
         }
         $this->balance = $this->balance->subtract($amount);
+        $this->newEntries[] = new Entry('withdraw', $amount, $this->balance, $note);
+    }
+
+    /** History lines made since the account was loaded or last saved. */
+    public function newEntries(): array
+    {
+        return $this->newEntries;
+    }
+
+    public function clearNewEntries(): void
+    {
+        $this->newEntries = [];
     }
 
     private function checkAmount(Money $amount): void

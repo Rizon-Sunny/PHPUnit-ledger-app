@@ -114,6 +114,7 @@ use App\AccountNotFoundException;
 use App\OracleAccountRepository;
 
 $pdo = new PDO(getenv('DB_DSN'), getenv('DB_USER'), getenv('DB_PASSWORD'), [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+$pdo->exec("DELETE FROM transactions WHERE account_id LIKE 'scratch-%'");
 $pdo->exec("DELETE FROM accounts WHERE id LIKE 'scratch-%'");
 
 $repo = new OracleAccountRepository($pdo);
@@ -132,4 +133,12 @@ check('repo: update works', $repo->find('scratch-1')->balance()->format(), 'USD 
 check('repo: all() contains both', count(array_filter($repo->all(), fn($a) => str_starts_with($a->id(), 'scratch-'))), 2);
 throws('repo: find unknown id', fn() => $repo->find('nope'), AccountNotFoundException::class);
 
+$history = $repo->history('scratch-1');
+check('history: one line saved', count($history), 1);
+check('history: kind', $history[0]->kind, 'withdraw');
+check('history: balance after', $history[0]->balanceAfter->format(), 'USD 75.00');
+$repo->save($one);
+check('history: saving again adds nothing', count($repo->history('scratch-1')), 1);
+
+$pdo->exec("DELETE FROM transactions WHERE account_id LIKE 'scratch-%'");
 $pdo->exec("DELETE FROM accounts WHERE id LIKE 'scratch-%'");

@@ -12,4 +12,7 @@ interface AccountRepository
     public function find(string $id): Account;
 
     public function save(Account ...$accounts): void;
+
+    /** @return Entry[] newest first */
+    public function history(string $accountId): array;
 }

@@ -26,7 +26,7 @@ class TransferService
         }
 
         // ... then change the balances
-        $from->withdraw($amount);
-        $to->deposit($amount);
+        $from->withdraw($amount, 'Transfer to ' . $to->owner());
+        $to->deposit($amount, 'Transfer from ' . $from->owner());
     }
 }

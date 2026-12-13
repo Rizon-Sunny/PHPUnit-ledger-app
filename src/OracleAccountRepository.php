@@ -31,18 +31,47 @@ class OracleAccountRepository implements AccountRepository
 
     public function save(Account ...$accounts): void
     {
-        // one transaction: either every account is saved, or none
+        // one transaction: balances and history lines are all saved, or none
         $this->pdo->beginTransaction();
 
         try {
             foreach ($accounts as $account) {
                 $this->saveOne($account);
+                $this->saveEntries($account);
             }
             $this->pdo->commit();
         } catch (\Throwable $e) {
             $this->pdo->rollBack();
             throw $e;
         }
+
+        foreach ($accounts as $account) {
+            $account->clearNewEntries();
+        }
+    }
+
+    public function history(string $accountId): array
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT kind, amount, balance_after, note, TO_CHAR(created_at, 'YYYY-MM-DD HH24:MI:SS') AS created
+             FROM transactions WHERE account_id = :id ORDER BY id DESC"
+        );
+        $stmt->execute(['id' => $accountId]);
+
+        $currency = $this->find($accountId)->currency();
+        $entries = [];
+        foreach ($stmt->fetchAll(\PDO::FETCH_ASSOC) as $row) {
+            $row = array_change_key_case($row, CASE_LOWER);
+            $entries[] = new Entry(
+                $row['kind'],
+                Money::of((int) $row['amount'], $currency),
+                Money::of((int) $row['balance_after'], $currency),
+                (string) $row['note'],
+                $row['created'],
+            );
+        }
+
+        return $entries;
     }
 
     private function saveOne(Account $account): void
@@ -61,6 +90,24 @@ class OracleAccountRepository implements AccountRepository
                 'INSERT INTO accounts (id, owner, currency, balance) VALUES (:id, :owner, :currency, :balance)'
             );
             $insert->execute($values + ['currency' => $account->currency()]);
+        }
+    }
+
+    private function saveEntries(Account $account): void
+    {
+        $insert = $this->pdo->prepare(
+            'INSERT INTO transactions (account_id, kind, amount, balance_after, note)
+             VALUES (:account_id, :kind, :amount, :balance_after, :note)'
+        );
+
+        foreach ($account->newEntries() as $entry) {
+            $insert->execute([
+                'account_id' => $account->id(),
+                'kind' => $entry->kind,
+                'amount' => $entry->amount->amount,
+                'balance_after' => $entry->balanceAfter->amount,
+                'note' => $entry->note,
+            ]);
         }
     }
 
