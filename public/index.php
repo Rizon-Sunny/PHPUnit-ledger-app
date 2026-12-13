@@ -2,5 +2,13 @@
 declare(strict_types=1);
 
 require __DIR__ . '/../vendor/autoload.php';
-?>
-<h1>Ledger</h1>
+
+use App\Web\Router;
+
+$router = new Router();
+
+require __DIR__ . '/../routes.php';
+
+$path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?: '/';
+
+$router->dispatch($_SERVER['REQUEST_METHOD'], $path);
