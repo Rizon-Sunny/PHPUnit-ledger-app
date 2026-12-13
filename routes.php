@@ -37,3 +37,45 @@ $router->post('/accounts', function () use ($repo, $currencies) {
 
     redirect('/accounts');
 });
+
+$router->get('/account', function () use ($repo) {
+    $id = is_string($_GET['id'] ?? null) ? $_GET['id'] : '';
+
+    try {
+        $account = $repo->find($id);
+    } catch (DomainException $e) {
+        http_response_code(404);
+        render('404', ['title' => 'Not found']);
+        return;
+    }
+
+    render('accounts/show', ['account' => $account, 'title' => $account->owner()]);
+});
+
+$router->post('/deposit', function () use ($repo) {
+    $id = input('id');
+    try {
+        $account = $repo->find($id);
+        $amount = Money::parse(input('amount'), $account->currency());
+        $account->deposit($amount);
+        $repo->save($account);
+        flash('success', 'Deposited ' . $amount->format() . '. New balance: ' . $account->balance()->format());
+    } catch (InvalidArgumentException | DomainException $e) {
+        flash('error', $e->getMessage());
+    }
+    redirect('/account?id=' . urlencode($id));
+});
+
+$router->post('/withdraw', function () use ($repo) {
+    $id = input('id');
+    try {
+        $account = $repo->find($id);
+        $amount = Money::parse(input('amount'), $account->currency());
+        $account->withdraw($amount);
+        $repo->save($account);
+        flash('success', 'Withdrew ' . $amount->format() . '. New balance: ' . $account->balance()->format());
+    } catch (InvalidArgumentException | DomainException $e) {
+        flash('error', $e->getMessage());
+    }
+    redirect('/account?id=' . urlencode($id));
+});

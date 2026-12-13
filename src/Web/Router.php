@@ -25,7 +25,7 @@ class Router
 
         if (!isset($this->routes[$method][$path])) {
             http_response_code(404);
-            echo 'Page not found';
+            render('404', ['title' => 'Not found']);
             return;
         }
 
