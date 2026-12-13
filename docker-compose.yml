@@ -1,0 +1,29 @@
+services:
+  oracle:
+    image: gvenzl/oracle-free:slim
+    environment:
+      ORACLE_PASSWORD: oracle
+      APP_USER: ledger
+      APP_USER_PASSWORD: ledger
+    ports:
+      - "1521:1521"
+    volumes:
+      - oracle-data:/opt/oracle/oradata
+      - ./docker/oracle-init:/container-entrypoint-initdb.d
+
+  web:
+    build: .
+    command: php -d display_errors=1 -S 0.0.0.0:8000 -t public
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/app
+    environment:
+      DB_DSN: "oci:dbname=//oracle:1521/FREEPDB1"
+      DB_USER: ledger
+      DB_PASSWORD: ledger
+    depends_on:
+      - oracle
+
+volumes:
+  oracle-data:
