@@ -13,4 +13,8 @@ ENV LD_LIBRARY_PATH=/opt/oracle/instantclient
 RUN docker-php-ext-configure pdo_oci --with-pdo-oci=instantclient,/opt/oracle/instantclient \
     && docker-php-ext-install pdo_oci
 
+# Composer, so packages and tests are managed inside the container
+COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
+ENV COMPOSER_ALLOW_SUPERUSER=1
+
 WORKDIR /app

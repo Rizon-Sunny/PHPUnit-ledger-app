@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require __DIR__ . '/../vendor/autoload.php';
 
+use App\LedgerService;
 use App\OracleAccountRepository;
 use App\TransferService;
 use App\Web\Router;
@@ -16,6 +17,7 @@ try {
 
     $repo = new OracleAccountRepository($pdo);
     $transfers = new TransferService();
+    $ledger = new LedgerService($repo);
     $router = new Router();
 
     require __DIR__ . '/../routes.php';

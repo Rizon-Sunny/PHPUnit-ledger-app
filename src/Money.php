@@ -20,7 +20,7 @@ class Money
     {
         $text = trim($text);
 
-        if (!preg_match('/^-?\d+(\.\d{1,2})?$/', $text)) {
+        if (!preg_match('/^-?\d{1,12}(\.\d{1,2})?$/', $text)) {
             throw new \InvalidArgumentException('Enter an amount like 12.34');
         }
 

@@ -2,7 +2,7 @@
 
 Your website works. Now you prove it with tests. Same format as before: **what to build**, **hints**, **tests to write**, **done when**. You write the code yourself.
 
-Target: PHPUnit 11.5, PHP 8.3, on Windows (Oracle tests run in Docker).
+Target: PHPUnit 11.5 and PHP 8.3, **running in Docker**. Type every command on Windows, in the project folder. Start the containers first with `docker compose up -d`; [README.md](README.md) explains the commands. Covers the transaction history too (`Entry`, `history()`).
 
 ---
 
@@ -37,7 +37,7 @@ phpunit.xml
 
 Also: [Cheat sheet](#cheat-sheet) and [Troubleshooting](#troubleshooting).
 
-**Your code has three real bugs** that these tests catch: a huge amount (Step 2), a long owner name (Step 3) and non-English owner names (Step 6).
+**Your code has two real bugs** that these tests catch: a huge amount (Step 2) and a long owner name (Step 3). A third one, damaged non-English names, is already fixed, and Step 6 adds the test that keeps it fixed.
 
 ---
 
@@ -50,10 +50,10 @@ Also: [Cheat sheet](#cheat-sheet) and [Troubleshooting](#troubleshooting).
 - Install it:
 
   ```powershell
-  composer require --dev phpunit/phpunit:~11.5
+  docker compose exec web composer require --dev phpunit/phpunit:~11.5
   ```
 
-  Do **not** type `:^11`. On Windows, `composer.bat` drops the `^`, so you ask for exactly 11.0.0, and Composer refuses it because of a security advisory. `~11.5` means "11.5 or a newer 11.x".
+  `~11.5` means "11.5 or a newer 11.x".
 - Add this to `composer.json`, next to `autoload`:
 
   ```json
@@ -63,10 +63,10 @@ Also: [Cheat sheet](#cheat-sheet) and [Troubleshooting](#troubleshooting).
   ```
 
   ```powershell
-  composer dump-autoload
+  docker compose exec web composer dump-autoload
   ```
 
-- Create the folders:
+- Create the folders (on Windows, the container sees them at once):
 
   ```powershell
   New-Item -ItemType Directory -Force tests\Unit, tests\Integration, tests\Support | Out-Null
@@ -98,7 +98,7 @@ Also: [Cheat sheet](#cheat-sheet) and [Troubleshooting](#troubleshooting).
   </phpunit>
   ```
 
-  `defaultTestSuite="Unit"` means a plain `vendor\bin\phpunit` runs only the fast tests. The Oracle tests run only when you ask (Step 6).
+  `defaultTestSuite="Unit"` means a plain `composer test` runs only the fast tests. The Oracle tests run only when you ask (Step 6). The `test` shortcuts are already in the `scripts` section of your `composer.json`.
 - Add `/.phpunit.cache/` to `.gitignore`.
 - Create `tests/Unit/SanityTest.php`:
 
@@ -122,7 +122,7 @@ Also: [Cheat sheet](#cheat-sheet) and [Troubleshooting](#troubleshooting).
 **Done when** this prints `OK (1 test, 1 assertion)`. Delete `SanityTest.php` once Step 1 has real tests.
 
 ```powershell
-vendor\bin\phpunit
+docker compose exec web composer test
 ```
 
 ---
@@ -211,7 +211,7 @@ vendor\bin\phpunit
 - Run only these, with readable names:
 
   ```powershell
-  vendor\bin\phpunit --testdox --filter testFormat
+  docker compose exec web php vendor/bin/phpunit --testdox --filter testFormat
   ```
 
 **Tests to write**
@@ -274,6 +274,9 @@ vendor\bin\phpunit
 - A blank owner (`''` and `'   '`) throws.
 - The owner is trimmed and the currency is uppercased.
 - A starting balance in the wrong currency throws, and so does a negative one.
+- Each deposit and withdrawal adds one `Entry` to `newEntries()`, with the kind, amount, balance after and note.
+- A refused withdrawal adds no entry.
+- `clearNewEntries()` empties the list.
 
 **Bug 2: write the test first, then fix**
 
@@ -303,6 +306,8 @@ vendor\bin\phpunit
 - Refused, both balances unchanged: too much, zero, negative, an amount in EUR.
 - **Refused, both unchanged: a USD amount sent to a EUR account.**
 - Same account is refused, even as **two different objects** with the same id.
+- Each side records a note naming the other: `Transfer to Bob`, `Transfer from Alice`.
+- A refused transfer adds no entry to either account.
 
 **Done when** all are green. Then delete the currency check in `TransferService` and run again. The EUR-account test fails with `9900 is identical to 10000`: an exception was still thrown, but the money had already left Alice. That is why you assert balances, not only the exception.
 
@@ -376,6 +381,28 @@ Create `$ledger = new LedgerService($repo, $transfers);` in `public/index.php`, 
   ```
 
   Without `clone`, you can delete `save()` from `deposit()` and the test still passes.
+- The fake also has to treat history as the real one does: keep the new entries, clear them, and return them newest first. Use a second array, `$history`:
+
+  ```php
+  public function save(Account ...$accounts): void
+  {
+      foreach ($accounts as $account) {
+          foreach ($account->newEntries() as $entry) {
+              $this->history[$account->id()][] = $entry;
+          }
+          $account->clearNewEntries();
+          $this->accounts[$account->id()] = clone $account;
+      }
+  }
+
+  public function history(string $accountId): array
+  {
+      $this->find($accountId);   // an unknown id throws, like the real one
+
+      return array_reverse($this->history[$accountId] ?? []);
+  }
+  ```
+
 - A mock that must never be saved to:
 
   ```php
@@ -398,6 +425,7 @@ Create `$ledger = new LedgerService($repo, $transfers);` in `public/index.php`, 
 
 - Fake: deposit, withdraw and transfer each leave the right balances saved.
 - Fake: an unknown id throws `AccountNotFoundException`.
+- Fake: after a deposit and a withdrawal, `history` has exactly two entries, newest first.
 - Mock: a refused withdrawal is never saved.
 - Mock: a bad amount (`'abc'`, `'0'`, `'-5'`) is never saved.
 - Mock: a refused transfer is never saved.
@@ -419,7 +447,7 @@ A fake cannot tell you whether your SQL works. These tests use the real database
 
 **Hints**
 
-- Run them inside Docker, where your Oracle driver is installed:
+- The database has to be running:
 
   ```powershell
   docker compose up -d
@@ -450,6 +478,8 @@ A fake cannot tell you whether your SQL works. These tests use the real database
   protected function tearDown(): void
   {
       foreach ($this->ids as $id) {
+          // history rows first, because they point at the account
+          $this->pdo->prepare('DELETE FROM transactions WHERE account_id = :id')->execute(['id' => $id]);
           $this->pdo->prepare('DELETE FROM accounts WHERE id = :id')->execute(['id' => $id]);
       }
   }
@@ -469,11 +499,12 @@ A fake cannot tell you whether your SQL works. These tests use the real database
 - Saving the same account again updates it.
 - `all()` includes a saved account.
 - `find` on an unknown id throws `AccountNotFoundException`.
-- **All or nothing:** save one good account and one with a 20-character id together. Expect `\PDOException`, then check the good one was **not** saved.
+- History comes back newest first, with amount, balance after and note. Saving the same object twice does not repeat lines.
+- **All or nothing:** save an account. Then deposit into it and save it together with a second one that has a 20-character id. Expect `\PDOException`, then check the first one's balance is still 0 **and** its history is empty.
 
-**Bug 3: your app garbles non-English names**
+**Bug 3 is already fixed: keep it fixed**
 
-- Write this test:
+- Non-English names used to be saved as damaged characters, because the database connection had no character set. `DB_DSN` in `docker-compose.yml` now ends in `;charset=AL32UTF8`. Write this test so nobody loses it:
 
   ```php
   public function testNonEnglishOwnerNameSurvivesARoundTrip(): void
@@ -485,16 +516,15 @@ A fake cannot tell you whether your SQL works. These tests use the real database
   }
   ```
 
-- Run it: **red**. The name comes back as question marks.
-- Fix: in `docker-compose.yml`, add `;charset=AL32UTF8` to the end of `DB_DSN`. Then recreate the container and run the test again:
+- It passes. To see it fail once, remove `;charset=AL32UTF8`, recreate the container and run the tests again. The name comes back as question marks.
 
   ```powershell
   docker compose up -d
   ```
 
-- Names saved before the fix stay garbled. Enter them again.
+- Then put the charset back and run `docker compose up -d` again.
 
-**Done when** all integration tests are green in Docker, and a plain `vendor\bin\phpunit` on Windows still runs only the unit tests.
+**Done when** all integration tests are green, and `docker compose exec web composer test` still runs only the unit tests.
 
 ---
 
@@ -532,21 +562,23 @@ A new feature, this time with the test before the code.
 | Check state after an exception | `try` / `catch`, with `$this->fail()` inside the `try` |
 | Fresh objects for each test | `setUp()` |
 | Table of cases | `#[DataProvider('cases')]` + `public static function cases(): array` |
-| Run one test | `vendor\bin\phpunit --filter testMethodName` |
-| Readable output | `vendor\bin\phpunit --testdox` |
+| Unit tests | `docker compose exec web composer test` |
+| Run one test | `docker compose exec web php vendor/bin/phpunit --filter testMethodName` |
+| Readable output | `docker compose exec web php vendor/bin/phpunit --testdox` |
 
-A coverage report (`--coverage-text`) needs the Xdebug or PCOV extension, which your PHP does not have yet. You can skip it while learning.
+A coverage report (`--coverage-text`) needs the Xdebug or PCOV extension, which your Docker image does not have. You can skip it while learning.
 
 ## Troubleshooting
 
 | Symptom | Likely cause and fix |
 |---|---|
 | "No tests executed!" | File must end in `Test.php`, methods must start with `test`, folder is `tests/Unit` |
-| `Class "App\Tests\..." not found` | Check `autoload-dev`, run `composer dump-autoload`, and match the namespace to the folder |
+| `Class "App\Tests\..." not found` | Check `autoload-dev`, run `docker compose exec web composer dump-autoload`, and match the namespace to the folder |
 | Data provider error | The provider must be `public static` |
 | Test marked "risky: did not perform any assertions" | A `try`/`catch` test with no assert after it |
 | Passes alone, fails with the others | Tests share state. Build fresh objects in `setUp()` |
 | All Oracle tests "skipped" | You ran them on Windows. Use `docker compose exec web ...` |
+| `composer: executable file not found` | The image is old: `docker compose up -d --build` |
 | `service "web" is not running` | `docker compose up -d` |
 
 If you get stuck, paste your test and the output here and ask for a hint.

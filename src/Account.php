@@ -19,6 +19,9 @@ class Account
         if ($this->owner === '') {
             throw new \InvalidArgumentException('Owner name is required');
         }
+        if (strlen($this->owner) > 100) {   // the column holds 100 bytes
+            throw new \InvalidArgumentException('Owner name is too long');
+        }
 
         $this->currency = strtoupper($currency);
         $this->balance = $balance ?? Money::of(0, $this->currency);

@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-// $router, $repo and $transfers come from public/index.php (require shares variables).
+// $router, $repo, $transfers and $ledger come from public/index.php (require shares variables).
 
 use App\Account;
 use App\Money;
@@ -52,13 +52,10 @@ $router->get('/account', function () use ($repo) {
     render('accounts/show', ['account' => $account, 'history' => $repo->history($id), 'title' => $account->owner()]);
 });
 
-$router->post('/deposit', function () use ($repo) {
+$router->post('/deposit', function () use ($ledger) {
     $id = input('id');
     try {
-        $account = $repo->find($id);
-        $amount = Money::parse(input('amount'), $account->currency());
-        $account->deposit($amount);
-        $repo->save($account);
+        [$amount, $account] = $ledger->deposit($id, input('amount'));
         flash('success', 'Deposited ' . $amount->format() . '. New balance: ' . $account->balance()->format());
     } catch (InvalidArgumentException | DomainException $e) {
         flash('error', $e->getMessage());

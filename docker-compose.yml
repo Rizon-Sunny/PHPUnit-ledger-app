@@ -19,9 +19,10 @@ services:
     volumes:
       - .:/app
     environment:
-      DB_DSN: "oci:dbname=//oracle:1521/FREEPDB1"
+      DB_DSN: "oci:dbname=//oracle:1521/FREEPDB1;charset=AL32UTF8"   # without charset, non-English names are saved damaged
       DB_USER: ledger
       DB_PASSWORD: ledger
+      COMPOSER_ROOT_VERSION: 1.0.0   # the container has no Git, so Composer cannot work out the project version itself
     depends_on:
       - oracle
 

@@ -1,5 +1,16 @@
 # Build the Ledger Website: Step by Step (Before the Unit Tests)
 
+> **This project now runs in Docker.** The commands below were written for PHP installed on Windows. Use these instead (details in [README.md](README.md)):
+>
+> | Where this guide says | Run |
+> |---|---|
+> | `php ...` | `docker compose exec web php ...` |
+> | `composer ...` | `docker compose exec web composer ...` |
+> | `php -S localhost:8000 -t public` | `docker compose up -d` |
+> | Step 0 (install PHP with winget) | not needed |
+>
+> Storage is now Oracle, not the JSON file of Step 7.
+
 This guide builds the **browser version** of the simple ledger plan. It has the same three features, **Money**, **Account** and **Transfer**, but now you use them through web pages.
 
 - No framework: plain PHP 8.2+, Composer, PHP's built-in dev server.
